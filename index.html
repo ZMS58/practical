@@ -20,9 +20,9 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;
-  font-size:17px;line-height:1.45;-webkit-text-size-adjust:100%;
+  font-size:17px;line-height:1.45;-webkit-text-size-adjust:100%;display:flex;flex-direction:column;min-height:100dvh;
   padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px)}
-main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+main{flex:1;width:100%;max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
 button,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:12px;
   padding:0 14px;min-height:46px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,border-color .15s,transform .06s}
 button:active{transform:scale(.98)}
@@ -88,7 +88,7 @@ select{max-width:100%;padding:0 12px}
 .revbar .grow{flex:1;min-width:120px;color:var(--mut)}
 .revbar button{min-height:42px;font-size:15px}
 
-.nav{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 6px);display:flex;gap:8px;align-items:center;
+.nav{margin-top:auto;position:sticky;bottom:calc(env(safe-area-inset-bottom) + 6px);display:flex;gap:8px;align-items:center;
   background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;box-shadow:var(--sh)}
 .nav button{flex:1;min-height:54px;font-size:17px;font-weight:600}
 #pos{min-width:78px;text-align:center;color:var(--mut);font-size:15px;font-variant-numeric:tabular-nums}
@@ -476,9 +476,8 @@ function endPointer(e){
       const small=Math.abs(dx)<9&&Math.abs(dy)<9;
       if(small&&downMarker&&!rev.active){
         const idx=+downMarker.dataset.i;
-        const now=Date.now();
-        if(now-lastTap<300){lastTap=0;doubleTap(e)}
-        else{lastTap=now;toggleReveal(idx)}
+        lastTap=0;                       // a marker tap is never half of a double-tap
+        toggleReveal(idx);
       }else if(small){
         const now=Date.now();
         if(now-lastTap<300){lastTap=0;doubleTap(e)}else lastTap=now;
