@@ -46,18 +46,13 @@ select{max-width:100%;padding:0 12px}
 #s{position:absolute;inset:0;transform-origin:0 0;will-change:transform;--iz:1}
 #im{width:100%;height:100%;display:block;object-fit:contain;opacity:0;transition:opacity .22s ease}
 #im.on{opacity:1}
-#mk,#ch{position:absolute;inset:0}
-#ch{pointer-events:none}
+#mk{position:absolute;inset:0}
 .m{position:absolute;box-sizing:border-box;background:#3552c8;border:1px solid #fff;border-radius:3px;cursor:pointer;
   padding:0;margin:0;min-width:0;min-height:0;-webkit-tap-highlight-color:transparent;
   transition:background .18s,border-color .18s}
 .m.o{background:transparent;border-color:transparent}
 .m.q{background:#ffb300;border-color:#fff}
 .m.o::after{content:none}
-.chw{position:absolute;transform:scale(var(--iz));transform-origin:0 0}
-.chip{position:absolute;left:0;top:0;transform:translateX(-50%);background:var(--card);color:var(--fg);border:1px solid var(--line);
-  border-radius:9px;padding:3px 8px;font-size:12.5px;line-height:1.3;white-space:nowrap;box-shadow:0 2px 10px rgba(15,20,40,.16);direction:ltr}
-.chw.up .chip{transform:translate(-50%,-100%)}
 #ld{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
   background:var(--card2);color:var(--mut);font-size:14px;opacity:0;pointer-events:none;transition:opacity .18s}
 #ld.on{opacity:1}
@@ -107,7 +102,7 @@ select{max-width:100%;padding:0 12px}
 
 <div class="stage">
   <div class="frame" id="w">
-    <div id="s"><img id="im" alt=""><div id="mk"></div><div id="ch"></div></div>
+    <div id="s"><img id="im" alt=""><div id="mk"></div></div>
     <div id="ld"><div class="spin"></div><span>جارٍ تحميل الصورة…</span></div>
   </div>
   <div class="tools">
@@ -150,7 +145,7 @@ let L=D.slice(),k=0,quiz=false,sec='',order=null,shuffled=false;
 let ans={},revd={};                       // ans[slideN]={labelIdx:1|0}, revd[slideN]=[labelIdx]
 let rev={active:false,list:[],pos:0};
 let view={s:1,x:0,y:0};
-let imgToken=0,chips={};
+let imgToken=0;
 
 /* ---------- persistence ---------- */
 function save(){
@@ -263,8 +258,8 @@ function preload(){
 
 /* ---------- markers ---------- */
 function drawMarkers(c,revealed){
-  const mk=$('#mk'),ch=$('#ch');
-  mk.innerHTML='';ch.innerHTML='';chips={};
+  const mk=$('#mk');
+  mk.innerHTML='';
   c.m.forEach((m,idx)=>{
     const b=mkEl('button','m');
     b.type='button';b.dataset.i=idx;
@@ -276,39 +271,11 @@ function drawMarkers(c,revealed){
 }
 
 function reveal(idx){
-  const c=cur();
-  const b=$('#mk').children[idx];
+  const c=cur(),b=$('#mk').children[idx];
   if(!b)return;
   b.classList.add('o');
   b.setAttribute('aria-label',c.m[idx][4]);
-  if(!chips[idx]||!chips[idx].isConnected)addChip(idx,c.m[idx][4],b);
 }
-
-function addChip(idx,text,btn){
-  const ch=$('#ch'),W=$('#w').clientWidth,H=$('#w').clientHeight;
-  ch.querySelectorAll('[data-i="'+idx+'"]').forEach(n=>n.remove());   // never two chips for one marker
-  const box=btn.getBoundingClientRect(),wr=$('#w').getBoundingClientRect();
-  const bx=(box.left-wr.left),by=(box.top-wr.top),bw=box.width,bh=box.height;
-  const wrap=mkEl('div','chw');wrap.dataset.i=idx;
-  const chip=mkEl('div','chip');chip.textContent=text;
-  wrap.appendChild(chip);
-  ch.appendChild(wrap);
-  const cw=chip.offsetWidth||120;
-  let x=bx+bw/2,up=false;
-  let y=by+bh+6;
-  if(y+chip.offsetHeight>H-4){y=by-6;up=true}
-  const half=cw/2;
-  x=Math.max(half+3,Math.min(W-half-3,x));
-  wrap.classList.toggle('up',up);
-  wrap.style.left=x+'px';wrap.style.top=y+'px';
-  chips[idx]=wrap;
-}
-
-function hideChip(idx){
-  const ch=$('#ch');ch.querySelectorAll('[data-i="'+idx+'"]').forEach(n=>n.remove());
-  delete chips[idx];
-}
-
 function toggleReveal(idx,force){
   if(quiz&&!rev.active&&!force)return;
   const c=cur(),n=c.n;
@@ -316,8 +283,7 @@ function toggleReveal(idx,force){
   if(!b)return;
   b.classList.add('o');
   b.setAttribute('aria-label',c.m[idx][4]);
-  if(!chips[idx]||!chips[idx].isConnected)addChip(idx,c.m[idx][4],b);
-  if(!quiz&&!rev.active){const s=new Set(revd[n]||[]);s.add(idx);revd[n]=[...s]}
+  if(!quiz&&!rev.active){const st=new Set(revd[n]||[]);st.add(idx);revd[n]=[...st]}
   save();
 }
 
@@ -350,7 +316,7 @@ function askQuiz(c){
       const right=opt===answer;
       b.classList.add(right?'ok':'no');
       [...box.querySelectorAll('button')].forEach(x=>{if(x.textContent===answer)x.classList.add('ok');x.disabled=true});
-      if(t){t.classList.remove('q');t.classList.add('o');if(!chips[i]||!chips[i].isConnected)addChip(i,answer,t)}
+      if(t){t.classList.remove('q');t.classList.add('o')}
       ans[c.n]=ans[c.n]||{};ans[c.n][i]=right?1:0;
       save();
       const tl=tally();$('#score').textContent=tl.tot?`صح ${tl.ok} من ${tl.tot}`:'';
@@ -373,7 +339,7 @@ function askReview(c){
   const item=rev.list[rev.pos];
   const box=$('#c');box.innerHTML='';
   const i=item.i,answer=c.m[i][4];
-  const t=$('#mk').children[i];if(t){t.classList.add('q');hideChip(i)}
+  const t=$('#mk').children[i];if(t){t.classList.add('q');t.classList.remove('o')}
   const q=mkEl('div','note');q.textContent='إيه اسم الجزء المعلّم؟';q.style.gridColumn='1/-1';box.appendChild(q);
   let done=false;
   mix([answer,...pool(c,answer)]).forEach(opt=>{
@@ -383,7 +349,7 @@ function askReview(c){
       const right=opt===answer;
       b.classList.add(right?'ok':'no');
       [...box.querySelectorAll('button')].forEach(x=>{if(x.textContent===answer)x.classList.add('ok');x.disabled=true});
-      if(t){t.classList.remove('q');t.classList.add('o');if(!chips[i]||!chips[i].isConnected)addChip(i,answer,t)}
+      if(t){t.classList.remove('q');t.classList.add('o')}
       ans[c.n]=ans[c.n]||{};ans[c.n][i]=right?1:0;
       save();
       setTimeout(()=>{
