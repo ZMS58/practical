@@ -261,7 +261,7 @@ function loadImage(c){
 }
 function preload(){
   [k+1,k-1].forEach(i=>{
-    const d=L[(i+L.length)%L.length];
+    const d=L[i];                       // no wrap: don't fetch the far end of the deck
     if(d)new Image().src='img/'+d.f;
   });
 }
