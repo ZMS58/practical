@@ -159,14 +159,13 @@ let imgToken=0,chips={};
 
 /* ---------- persistence ---------- */
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify({n:(L[k]||D[0]).n,sec,quiz,order:shuffled?L.map(d=>d.n):null,ans,revd}))}catch(e){}
+  try{localStorage.setItem(KEY,JSON.stringify({n:(L[k]||D[0]).n,sec,quiz,order:shuffled?L.map(d=>d.n):null,ans}))}catch(e){}
 }
 function restore(){
   let st=null;
   try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
   if(!st||typeof st!=='object')return;
   if(st.ans&&typeof st.ans==='object')ans=st.ans;
-  if(st.revd&&typeof st.revd==='object')revd=st.revd;
   quiz=!!st.quiz;
   sec=st.sec||'';
   if(Array.isArray(st.order)&&st.order.length){
@@ -199,7 +198,8 @@ function cur(){return rev.active?D[byN[rev.list[rev.pos].s]]:L[k]}
 function render(){
   const c=cur(),n=c.n;
   const a=ans[n]||{};
-  const revealed=new Set((revd[n]||[]).map(Number).concat(Object.keys(a).map(Number)));
+  revd[n]=[];                                  // labels always start hidden on a slide
+  const revealed=new Set();
 
   $('#info').innerHTML=`شريحة <b>${n}</b> · ${k+1} من ${L.length}`;
   const t=tally();
