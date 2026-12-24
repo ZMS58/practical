@@ -360,6 +360,7 @@ function askQuiz(c){
       ans[c.n]=ans[c.n]||{};ans[c.n][i]=right?1:0;
       save();
       const tl=tally();$('#score').textContent=tl.tot?`صح ${tl.ok} من ${tl.tot}`:'';
+      renderRevBar();
       setTimeout(()=>{if(imgToken&&cur().n===c.n)askQuiz(c)},right?900:1500);
     };
     box.appendChild(b);
