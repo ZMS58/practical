@@ -278,17 +278,18 @@ function drawMarkers(c,revealed){
 function reveal(idx){
   const c=cur();
   const b=$('#mk').children[idx];
-  if(!b||b.classList.contains('o'))return;
+  if(!b)return;
   b.classList.add('o');
   b.setAttribute('aria-label',c.m[idx][4]);
-  addChip(idx,c.m[idx][4],b);
+  if(!chips[idx]||!chips[idx].isConnected)addChip(idx,c.m[idx][4],b);
 }
 
 function addChip(idx,text,btn){
   const ch=$('#ch'),W=$('#w').clientWidth,H=$('#w').clientHeight;
+  ch.querySelectorAll('[data-i="'+idx+'"]').forEach(n=>n.remove());   // never two chips for one marker
   const box=btn.getBoundingClientRect(),wr=$('#w').getBoundingClientRect();
   const bx=(box.left-wr.left),by=(box.top-wr.top),bw=box.width,bh=box.height;
-  const wrap=mkEl('div','chw');
+  const wrap=mkEl('div','chw');wrap.dataset.i=idx;
   const chip=mkEl('div','chip');chip.textContent=text;
   wrap.appendChild(chip);
   ch.appendChild(wrap);
@@ -303,22 +304,20 @@ function addChip(idx,text,btn){
   chips[idx]=wrap;
 }
 
-function hideChip(idx){const e=chips[idx];if(e){e.remove();delete chips[idx]}}
+function hideChip(idx){
+  const ch=$('#ch');ch.querySelectorAll('[data-i="'+idx+'"]').forEach(n=>n.remove());
+  delete chips[idx];
+}
 
 function toggleReveal(idx,force){
   if(quiz&&!rev.active&&!force)return;
   const c=cur(),n=c.n;
   const b=$('#mk').children[idx];
   if(!b)return;
-  if(b.classList.contains('o')){           // hide again (flashcard mode only)
-    if(quiz||rev.active)return;
-    b.classList.remove('o');hideChip(idx);
-    const s=new Set(revd[n]||[]);s.delete(idx);revd[n]=[...s];
-  }else{
-    b.classList.add('o');b.setAttribute('aria-label',c.m[idx][4]);
-    addChip(idx,c.m[idx][4],b);
-    if(!quiz&&!rev.active){const s=new Set(revd[n]||[]);s.add(idx);revd[n]=[...s]}
-  }
+  b.classList.add('o');
+  b.setAttribute('aria-label',c.m[idx][4]);
+  if(!chips[idx]||!chips[idx].isConnected)addChip(idx,c.m[idx][4],b);
+  if(!quiz&&!rev.active){const s=new Set(revd[n]||[]);s.add(idx);revd[n]=[...s]}
   save();
 }
 
@@ -351,7 +350,7 @@ function askQuiz(c){
       const right=opt===answer;
       b.classList.add(right?'ok':'no');
       [...box.querySelectorAll('button')].forEach(x=>{if(x.textContent===answer)x.classList.add('ok');x.disabled=true});
-      if(t){t.classList.remove('q');t.classList.add('o');addChip(i,answer,t)}
+      if(t){t.classList.remove('q');t.classList.add('o');if(!chips[i]||!chips[i].isConnected)addChip(i,answer,t)}
       ans[c.n]=ans[c.n]||{};ans[c.n][i]=right?1:0;
       save();
       const tl=tally();$('#score').textContent=tl.tot?`صح ${tl.ok} من ${tl.tot}`:'';
@@ -374,7 +373,7 @@ function askReview(c){
   const item=rev.list[rev.pos];
   const box=$('#c');box.innerHTML='';
   const i=item.i,answer=c.m[i][4];
-  const t=$('#mk').children[i];if(t){t.classList.remove('o');t.classList.add('q');hideChip(i)}
+  const t=$('#mk').children[i];if(t){t.classList.add('q');hideChip(i)}
   const q=mkEl('div','note');q.textContent='إيه اسم الجزء المعلّم؟';q.style.gridColumn='1/-1';box.appendChild(q);
   let done=false;
   mix([answer,...pool(c,answer)]).forEach(opt=>{
@@ -384,7 +383,7 @@ function askReview(c){
       const right=opt===answer;
       b.classList.add(right?'ok':'no');
       [...box.querySelectorAll('button')].forEach(x=>{if(x.textContent===answer)x.classList.add('ok');x.disabled=true});
-      if(t){t.classList.remove('q');t.classList.add('o');addChip(i,answer,t)}
+      if(t){t.classList.remove('q');t.classList.add('o');if(!chips[i]||!chips[i].isConnected)addChip(i,answer,t)}
       ans[c.n]=ans[c.n]||{};ans[c.n][i]=right?1:0;
       save();
       setTimeout(()=>{
