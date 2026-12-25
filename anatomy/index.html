@@ -530,7 +530,7 @@ document.addEventListener('keydown',e=>{
 
 /* ---------- boot ---------- */
 ['كل الأقسام',...new Set(D.map(c=>c.s))].forEach((s,i)=>$('#sec').add(new Option(s,i?s:'')));
-if(CFG.types){$('#typ').hidden=false;['كل الأنواع',...Object.keys(CFG.types)].forEach((t,i)=>$('#typ').add(new Option(i?CFG.types[t]:t,i?t:'')))}
+if(CFG.types){$('#typ').hidden=false;['الكل',...Object.keys(CFG.types)].forEach((t,i)=>$('#typ').add(new Option(i?CFG.types[t]:t,i?t:'')))}
 restore();
 $('#sec').value=sec||'';
 if(CFG.types)$('#typ').value=typ||'';
