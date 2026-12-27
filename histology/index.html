@@ -67,6 +67,11 @@ select{max-width:100%;padding:0 12px}
 .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:8px}
 .tools button{font-size:14.5px;padding:0 6px;min-height:44px;background:var(--card)}
 .tools button.on{background:var(--a-soft);border-color:var(--a);color:var(--a);font-weight:600}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 100px);z-index:80;
+  transform:translateX(-50%) translateY(6px);max-width:calc(100% - 32px);padding:10px 16px;border-radius:999px;
+  background:var(--fg);color:var(--bg);font-size:14.5px;text-align:center;box-shadow:var(--sh);
+  opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 #sh[hidden],#rst[hidden]{display:none}
 
 .opts{display:grid;grid-template-columns:1fr;gap:8px}
@@ -116,6 +121,8 @@ select{max-width:100%;padding:0 12px}
     <button id="ord" type="button" hidden>ترتيب أصلي</button>
     <button id="all" type="button">كشف الكل</button>
     <button id="rst" type="button">إعادة ضبط</button>
+    <button id="fav" type="button" aria-pressed="false" aria-label="مفضلة">☆ مفضلة</button>
+    <button id="favf" type="button" aria-pressed="false" aria-label="اعرض المفضلة بس">المفضلة فقط</button>
   </div>
 </div>
 
@@ -129,12 +136,15 @@ select{max-width:100%;padding:0 12px}
 <nav class="nav"><button id="pv" type="button">السابق</button><span id="pos"></span><button id="nx" type="button">التالي</button></nav>
 </main>
 
+<div id="toast" role="status" aria-live="polite"></div>
+
 <div class="sheet" id="sheet" hidden>
   <div class="card" role="dialog" aria-modal="true" aria-labelledby="sht">
     <h2 id="sht">إعادة الضبط</h2>
-    <p>الضبط بيمسح اللي اتكشف والإجابات المحفوظة كمان.</p>
+    <p>الضبط بيمسح اللي اتكشف والإجابات المحفوظة كمان. المفضلة مش بتتمسح.</p>
     <button id="rs1" type="button" class="danger">إعادة ضبط الصورة الحالية</button>
     <button id="rs2" type="button" class="danger">إعادة ضبط كل الصور (من الأول)</button>
+    <button id="rsf" type="button" class="danger">مسح كل المفضلة</button>
     <button id="rs0" type="button" class="ghost">إلغاء</button>
   </div>
 </div>
@@ -149,19 +159,22 @@ const mkEl=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e
 
 let L=D.slice(),k=0,quiz=false,sec='',typ='',order=null,shuffled=false;
 let ans={},revd={};                       // ans[slideN]={labelIdx:1|0}, revd[slideN]=[labelIdx]
+let favs={},favOnly=false;                // favs[slideN]=1 ; favOnly: study only the starred slides
 let rev={active:false,list:[],pos:0};
 let view={s:1,x:0,y:0};
 let imgToken=0;
 
 /* ---------- persistence ---------- */
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify({n:(L[k]||D[0]).n,sec,typ,quiz,order:shuffled?L.map(d=>d.n):null,ans}))}catch(e){}
+  try{localStorage.setItem(KEY,JSON.stringify({n:(L[k]||D[0]).n,sec,typ,quiz,order:shuffled?L.map(d=>d.n):null,ans,favs,favOnly}))}catch(e){}
 }
 function restore(){
   let st=null;
   try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
   if(!st||typeof st!=='object')return;
   if(st.ans&&typeof st.ans==='object')ans=st.ans;
+  if(st.favs&&typeof st.favs==='object')favs=st.favs;
+  favOnly=!!st.favOnly;
   quiz=!!st.quiz;
   sec=st.sec||'';typ=st.typ||'';
   if(Array.isArray(st.order)&&st.order.length){
@@ -170,11 +183,21 @@ function restore(){
   }else{
     applySection();
   }
+  if(favOnly){
+    L=L.filter(d=>favs[d.n]);
+    if(!L.length){favOnly=false;applySection()}
+  }
   const idx=L.findIndex(d=>d.n===st.n);
   k=idx<0?0:idx;
   if(k>=L.length)k=0;
 }
-function applySection(){L=D.filter(d=>(!sec||d.s===sec)&&(!typ||d.t===typ));shuffled=false;order=null}
+function sectionList(){return D.filter(d=>(!sec||d.s===sec)&&(!typ||d.t===typ))}
+function applySection(){L=sectionList();shuffled=false;order=null;if(favOnly)L=L.filter(d=>favs[d.n])}
+function fullList(){                            // whole deck in the current order, favourites filter off
+  favOnly=false;
+  if(shuffled){L=mix(sectionList());order=L.map(d=>d.n)}
+  else applySection();
+}
 
 /* ---------- score ---------- */
 function tally(){
@@ -192,12 +215,13 @@ function wrongList(){
 function cur(){return rev.active?D[byN[rev.list[rev.pos].s]]:L[k]}
 
 function render(){
+  if(!L.length){fullList();k=0}          // never render an empty deck
   const c=cur(),n=c.n;
   const a=ans[n]||{};
   revd[n]=[];                                  // labels always start hidden on a slide
   const revealed=new Set();
 
-  $('#info').innerHTML=`شريحة <b>${n}</b> · ${k+1} من ${L.length}`;
+  $('#info').innerHTML=(favOnly?'★ المفضلة · ':'')+`شريحة <b>${n}</b> · ${k+1} من ${L.length}`;
   const t=tally();
   $('#score').textContent=quiz&&t.tot?`صح ${t.ok} من ${t.tot}`:'';
   $('#mode').textContent=quiz?'فلاش كاردز':'اختيار من متعدد';
@@ -206,6 +230,7 @@ function render(){
   $('#ord').hidden=rev.active||!shuffled;
   $('#rst').hidden=false;
   $('#z').classList.toggle('on',view.s>1);
+  syncFav();
 
   loadImage(c);
   drawMarkers(c,revealed);
@@ -228,6 +253,64 @@ function renderRevBar(){
   $('#revtxt').textContent=`عندك ${w.length} ${w.length===1?'غلطة':'أخطاء'} — راجعهم لوحدهم`;
   $('#revgo').hidden=false;$('#revgo').textContent=`مراجعة الأخطاء (${w.length})`;
   $('#revend').hidden=true;
+}
+
+/* ---------- favourites ---------- */
+let toastT=0;
+function toast(msg){
+  const t=$('#toast');if(!t)return;
+  t.textContent=msg;t.classList.add('on');
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600);
+}
+function syncFav(){
+  const c=cur(),on=!!(c&&favs[c.n]);
+  const b=$('#fav');
+  b.classList.toggle('on',on);
+  b.textContent=on?'★ مفضلة':'☆ مفضلة';
+  b.setAttribute('aria-pressed',on?'true':'false');
+  const f=$('#favf');
+  f.classList.toggle('on',favOnly);
+  f.textContent=favOnly?'كل الشرائح':'المفضلة فقط';
+  f.setAttribute('aria-pressed',favOnly?'true':'false');
+}
+function toggleFav(){
+  const c=cur();if(!c)return;
+  const n=c.n;
+  if(favs[n]){delete favs[n];toast('شيلناها من المفضلة')}
+  else{favs[n]=1;toast('اتضافت للمفضلة ★')}
+  if(rev.active){render();return}
+  if(favOnly){
+    if(!L.some(d=>favs[d.n])){
+      fullList();
+      const i=L.findIndex(d=>d.n===n);k=i<0?0:i;
+      toast('مفيش شرائح في المفضلة — رجعناك لكل الشرائح');
+    }else{
+      L=L.filter(d=>favs[d.n]);
+      if(shuffled)order=L.map(d=>d.n);
+      if(k>=L.length)k=L.length-1;
+    }
+  }
+  render();
+}
+function toggleFavOnly(){
+  if(!favOnly){
+    if(!Object.keys(favs).length){
+      toast('مفيش شرائح في المفضلة — دوس ☆ على أي شريحة تحبها');
+      return;
+    }
+    const n=(L[k]||{}).n;
+    sec='';typ='';                              // the favourites list spans the whole deck
+    $('#sec').value='';if(CFG.types)$('#typ').value='';
+    const list=sectionList().filter(d=>favs[d.n]);
+    if(!list.length){toast('مفيش شرائح في المفضلة لسه');return}
+    favOnly=true;
+    L=list;
+    if(shuffled)order=L.map(d=>d.n);
+    const i=L.findIndex(d=>d.n===n);k=i<0?0:i;
+  }else{
+    fullList();k=0;
+  }
+  render();
 }
 
 /* ---------- image ---------- */
@@ -504,7 +587,7 @@ $('#rs1').onclick=()=>{
   render();
 };
 $('#rs2').onclick=()=>{
-  ans={};revd={};k=0;sec='';typ='';quiz=false;shuffled=false;order=null;
+  ans={};revd={};k=0;sec='';typ='';quiz=false;shuffled=false;order=null;favOnly=false;
   L=D.slice();
   $('#sec').value='';
   if(CFG.types)$('#typ').value='';
@@ -515,6 +598,16 @@ $('#rs2').onclick=()=>{
 };
 $('#revgo').onclick=()=>startReview();
 $('#revend').onclick=()=>endReview(false);
+$('#fav').onclick=()=>toggleFav();
+$('#favf').onclick=()=>toggleFavOnly();
+$('#rsf').onclick=()=>{
+  favs={};
+  if(favOnly){fullList();k=0}
+  rev={active:false,list:[],pos:0};
+  $('#sheet').hidden=true;
+  toast('المفضلة اتمسحت');
+  render();
+};
 $('#sec').onchange=e=>{
   sec=e.target.value;
   applySection();k=0;
